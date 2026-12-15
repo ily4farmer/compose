@@ -16,7 +16,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
     networks:
-      - avito-network
+      - social-network
 
     restart: unless-stopped
 
@@ -49,7 +49,7 @@ services:
       JWT_REFRESH_TOKEN_TTL: ${JWT_REFRESH_TOKEN_TTL}
 
     networks:
-      - avito-network
+      - social-network
 
     depends_on:
       database:
@@ -80,7 +80,7 @@ services:
     container_name: ${FRONTEND_HOST_CONTAINER_NAME}
 
     networks:
-      - avito-network
+      - social-network
     
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/index.html"]
@@ -98,7 +98,7 @@ services:
     container_name: ${FRONTEND_AUTH_CONTAINER_NAME}
 
     networks:
-      - avito-network
+      - social-network
 
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/remoteEntry.js"]
@@ -119,12 +119,12 @@ services:
       - "80:80"
 
     depends_on:
-      - frontend
-      - auth
+      - frontend-host
+      - frontend-auth
       - backend
 
     networks:
-      - avito-network
+      - social-network
 
     healthcheck:
       test:
@@ -145,5 +145,5 @@ volumes:
     driver: local
 
 networks:
-  avito-network:
+  social-network:
     driver: bridge
