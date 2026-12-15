@@ -1,0 +1,149 @@
+
+services:
+  database:
+    image: postgres:17
+    container_name: ${DB_CONTANINER_NAME}
+
+    ports:
+      - "127.0.0.1:${DATABASE_PORT}:5432"
+
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME}
+      POSTGRES_USER: ${DATABASE_USER}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    networks:
+      - avito-network
+
+    restart: unless-stopped
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  backend:
+    build:
+      context: https://github.com/ily4farmer/avito-denis.git#master
+
+    container_name: ${BACKEND_CONTAINER_NAME}
+
+    environment:
+      NODE_ENV: production
+      BACKEND_PORT: ${BACKEND_PORT}
+      DATABASE_HOST: database
+      DATABASE_PORT: 5432
+      DATABASE_NAME: ${DATABASE_NAME}
+      DATABASE_USER: ${DATABASE_USER}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ACCESS_TOKEN_TTL: ${JWT_ACCESS_TOKEN_TTL}
+      JWT_REFRESH_TOKEN_TTL: ${JWT_REFRESH_TOKEN_TTL}
+
+    networks:
+      - avito-network
+
+    depends_on:
+      database:
+        condition: service_healthy
+    
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:' + process.env.BACKEND_PORT + '/health')
+          .then(res => process.exit(res.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+    restart: unless-stopped
+
+  frontend-host:
+    build:
+      context: https://github.com/ily4farmer/frontend.git#main
+      args:
+        PUBLIC_AUTH_REMOTE_URL: /remotes/auth/remoteEntry.js
+
+    container_name: ${FRONTEND_HOST_CONTAINER_NAME}
+
+    networks:
+      - avito-network
+    
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/index.html"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    restart: unless-stopped
+
+  frontend-auth:
+    build:
+      context: https://github.com/ily4farmer/frontend-auth.git#main
+
+    container_name: ${FRONTEND_AUTH_CONTAINER_NAME}
+
+    networks:
+      - avito-network
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/remoteEntry.js"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: https://github.com/ily4farmer/nginx.git#main
+
+    container_name: ${NGINX_CONTAINER_NAME}
+
+    ports:
+      - "80:80"
+
+    depends_on:
+      - frontend
+      - auth
+      - backend
+
+    networks:
+      - avito-network
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -O /dev/null http://127.0.0.1/index.html &&
+          wget -q -O /dev/null http://127.0.0.1/remotes/auth/remoteEntry.js &&
+          wget -q -O /dev/null http://127.0.0.1/api/health
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  avito-network:
+    driver: bridge
