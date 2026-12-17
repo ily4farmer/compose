@@ -1,4 +1,6 @@
 
+name: social
+
 services:
   database:
     image: postgres:17
@@ -18,8 +20,6 @@ services:
     networks:
       - social-network
 
-    restart: unless-stopped
-
     healthcheck:
       test:
         - CMD-SHELL
@@ -28,6 +28,8 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+    restart: unless-stopped
 
   backend:
     build:
@@ -38,6 +40,7 @@ services:
     environment:
       NODE_ENV: production
       BACKEND_PORT: ${BACKEND_PORT}
+
       DATABASE_HOST: database
       DATABASE_PORT: 5432
       DATABASE_NAME: ${DATABASE_NAME}
@@ -54,7 +57,7 @@ services:
     depends_on:
       database:
         condition: service_healthy
-    
+
     healthcheck:
       test:
         - CMD
@@ -81,7 +84,7 @@ services:
 
     networks:
       - social-network
-    
+
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/index.html"]
       interval: 15s
@@ -128,12 +131,12 @@ services:
       - "${TLS_CERTS_SOURCE}:/etc/nginx/certs:ro"
 
     depends_on:
-      - frontend
-      - auth
+      - frontend-host
+      - frontend-auth
       - backend
 
     networks:
-      - avito-network
+      - social-network
 
     healthcheck:
       test:
