@@ -115,24 +115,42 @@ services:
 
     container_name: ${NGINX_CONTAINER_NAME}
 
+    environment:
+      TLS_SERVER_NAME: ${TLS_SERVER_NAME}
+      TLS_CERT_DIR: ${TLS_CERT_DIR}
+      TLS_CA_FILE: ${TLS_CA_FILE}
+
     ports:
-      - "80:80"
+      - "${NGINX_BIND_ADDRESS}:80:80"
+      - "${NGINX_BIND_ADDRESS}:443:443"
+
+    volumes:
+      - "${TLS_CERTS_SOURCE}:/etc/nginx/certs:ro"
 
     depends_on:
-      - frontend-host
-      - frontend-auth
+      - frontend
+      - auth
       - backend
 
     networks:
-      - social-network
+      - avito-network
 
     healthcheck:
       test:
         - CMD-SHELL
         - >-
-          wget -q -O /dev/null http://127.0.0.1/index.html &&
-          wget -q -O /dev/null http://127.0.0.1/remotes/auth/remoteEntry.js &&
-          wget -q -O /dev/null http://127.0.0.1/api/health
+          curl --cacert "$${TLS_CA_FILE}"
+          --resolve "$${TLS_SERVER_NAME}:443:127.0.0.1"
+          -fsS -o /dev/null
+          "https://$${TLS_SERVER_NAME}/index.html" &&
+          curl --cacert "$${TLS_CA_FILE}"
+          --resolve "$${TLS_SERVER_NAME}:443:127.0.0.1"
+          -fsS -o /dev/null
+          "https://$${TLS_SERVER_NAME}/remotes/auth/remoteEntry.js" &&
+          curl --cacert "$${TLS_CA_FILE}"
+          --resolve "$${TLS_SERVER_NAME}:443:127.0.0.1"
+          -fsS -o /dev/null
+          "https://$${TLS_SERVER_NAME}/api/health"
       interval: 15s
       timeout: 10s
       retries: 3
